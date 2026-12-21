@@ -1,0 +1,301 @@
+components:
+  schemas:
+    ReachabilitySubscriptionDetailRequest:
+      description: The detail of the requested event subscription.
+      type: object
+      properties:
+        device:
+          $ref: "../common/CAMARA_common.yaml#/components/schemas/Device"
+
+    ReachabilityConfigRequest:
+      description: Config schema allowing for device to be specified as part of subscription detail
+      allOf:
+        - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/ConfigBase"
+        - type: object
+          required:
+            - subscriptionDetail
+          properties:
+            subscriptionDetail:
+              $ref: "#/components/schemas/ReachabilitySubscriptionDetailRequest"
+            initialEvent:
+              description: |
+                Set to `true` by API consumer if consumer wants to get an event as soon as the subscription is created and current situation reflects event request.
+                Example: Consumer requests `reachability-disconnected` events. If API consumer sets initialEvent to true and device is not connected to the mobile network, an event is triggered
+              type: boolean
+
+    ReachabilityApiEventType:
+      type: string
+      description: |
+        reachability-data         - Event triggered when the device is connected to the network for data usage (regardless of the SMS reachability).
+        reachability-sms          - Event triggered when the device is connected to the network for SMS usage (regardless of the data reachability).
+        reachability-disconnected - Event triggered when the device is not connected.
+      enum:
+        - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-data
+        - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-sms
+        - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-disconnected
+
+    ReachabilityApiNotificationEvent:
+      description: |
+        API-specific notification event group.
+        Extends the CloudEvent envelope and constrains `type` to the set of
+        event types defined by this API project.
+        Adding a new event type only requires updating ApiEventType and the
+        discriminator mapping below — the CloudEvent base never changes.
+      allOf:
+        - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type:
+              $ref: "#/components/schemas/ReachabilityApiEventType"
+      discriminator:
+        propertyName: "type"
+        mapping:
+          org.camaraproject.device-reachability-status-subscriptions.v0.reachability-data: "#/components/schemas/ReachabilityEventReachabilityData"
+          org.camaraproject.device-reachability-status-subscriptions.v0.reachability-sms: "#/components/schemas/ReachabilityEventReachabilitySms"
+          org.camaraproject.device-reachability-status-subscriptions.v0.reachability-disconnected: "#/components/schemas/ReachabilityEventReachabilityDisconnected"
+
+    ReachabilityNotificationEvent:
+      description: |
+        Union of all valid notification event groups at the callback endpoint.
+        This schema owns no discriminator — routing within each group is
+        handled by ApiNotificationEvent and SubscriptionLifecycleEvent
+        respectively. Its only responsibility is to enumerate which groups
+        are valid payloads for this API's notification callback.
+      oneOf:
+        - $ref: "#/components/schemas/ReachabilityApiNotificationEvent"
+        - $ref: "#/components/schemas/ReachabilitySubscriptionLifecycleEvent"
+
+    ReachabilitySubscriptionLifecycleEvent:
+      description: |
+        Subscription lifecycle event group, common to all CAMARA APIs that
+        support explicit subscriptions.
+        Extends the CloudEvent envelope and constrains `type` to the set of
+        lifecycle event types managed by Commonalities.
+      allOf:
+        - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type:
+              $ref: "#/components/schemas/ReachabilitySubscriptionLifecycleEventType"
+      discriminator:
+        propertyName: type
+        mapping:
+          org.camaraproject.device-reachability-status-subscriptions.v0.subscription-started: "#/components/schemas/ReachabilityEventSubscriptionStarted"
+          org.camaraproject.device-reachability-status-subscriptions.v0.subscription-updated: "#/components/schemas/ReachabilityEventSubscriptionUpdated"
+          org.camaraproject.device-reachability-status-subscriptions.v0.subscription-ended: "#/components/schemas/ReachabilityEventSubscriptionEnded"
+
+    ReachabilitySubscriptionLifecycleEventType:
+      type: string
+      description: |
+        Enum of subscription lifecycle event type strings.
+        These are managed by Commonalities and are identical across all CAMARA
+        APIs that support explicit subscriptions.
+        Kept as a separate named schema so the set of valid lifecycle type
+        strings can be referenced independently from the discriminated schema.
+      enum:
+        - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-started
+        - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-updated
+        - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-ended
+
+    ReachabilityEventReachabilityData:
+      description: event structure for reachability data usage
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityApiNotificationEvent"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ReachabilityDataSmsDisconnected"
+
+    ReachabilityEventReachabilitySms:
+      description: event structure for reachability SMS usage
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityApiNotificationEvent"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ReachabilityDataSmsDisconnected"
+
+    ReachabilityEventReachabilityDisconnected:
+      description: event structure for disconnection
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityApiNotificationEvent"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ReachabilityDataSmsDisconnected"
+
+    ReachabilityDataSmsDisconnected:
+      type: object
+      description: Defines data that can be included in all API events
+      required:
+        - subscriptionId
+      properties:
+        device:
+          $ref: "../common/CAMARA_common.yaml#/components/schemas/DeviceResponse"
+        subscriptionId:
+          $ref: "../common/CAMARA_event_common.yaml#/components/schemas/SubscriptionId"
+
+    ReachabilityEventSubscriptionStarted:
+      description: event structure for event subscription started
+      allOf:
+        - $ref: "#/components/schemas/ReachabilitySubscriptionLifecycleEvent"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - type: object
+                  properties:
+                    device:
+                      $ref: "../common/CAMARA_common.yaml#/components/schemas/DeviceResponse"
+                - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/SubscriptionStarted"
+
+    ReachabilityEventSubscriptionUpdated:
+      description: event structure for event subscription updated
+      allOf:
+        - $ref: "#/components/schemas/ReachabilitySubscriptionLifecycleEvent"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - type: object
+                  properties:
+                    device:
+                      $ref: "../common/CAMARA_common.yaml#/components/schemas/DeviceResponse"
+                - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/SubscriptionUpdated"
+
+    ReachabilityEventSubscriptionEnded:
+      description: event structure for event subscription ended
+      allOf:
+        - $ref: "#/components/schemas/ReachabilitySubscriptionLifecycleEvent"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - type: object
+                  properties:
+                    device:
+                      $ref: "../common/CAMARA_common.yaml#/components/schemas/DeviceResponse"
+                - $ref: "../common/CAMARA_event_common.yaml#/components/schemas/SubscriptionEnded"
+
+    ReachabilityConfigResponse:
+      $ref: "#/components/schemas/ReachabilityConfigRequest"
+    ReachabilitySubscriptionDetailResponse:
+      $ref: "#/components/schemas/ReachabilitySubscriptionDetailRequest"
+    ReachabilityTypes:
+      type: array
+      description: Exactly one business event per subscription.
+      minItems: 1
+      maxItems: 1
+      items:
+        $ref: "#/components/schemas/ReachabilityApiEventType"
+    ReachabilitySubscriptionConstraintsRequest:
+      type: object
+      description: Reachability subscription request fields.
+      required:
+        - types
+        - config
+      properties:
+        types:
+          $ref: "#/components/schemas/ReachabilityTypes"
+        config:
+          $ref: "#/components/schemas/ReachabilityConfigRequest"
+    ReachabilitySubscriptionConstraintsResponse:
+      type: object
+      description: Reachability subscription response fields.
+      required:
+        - types
+        - config
+      properties:
+        types:
+          $ref: "#/components/schemas/ReachabilityTypes"
+        config:
+          $ref: "#/components/schemas/ReachabilityConfigResponse"
+        sinkCredential:
+          $ref: ../common/CAMARA_event_common.yaml#/components/schemas/SinkCredential
+    ReachabilityDataVariant:
+      description: Validate reachability-data using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventReachabilityData"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-data
+    ReachabilitySmsVariant:
+      description: Validate reachability-sms using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventReachabilitySms"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-sms
+    ReachabilityDisconnectedVariant:
+      description: Validate reachability-disconnected using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventReachabilityDisconnected"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.reachability-disconnected
+    ReachabilitySubscriptionStartedVariant:
+      description: Validate subscription-started using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventSubscriptionStarted"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-started
+    ReachabilitySubscriptionUpdatedVariant:
+      description: Validate subscription-updated using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventSubscriptionUpdated"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-updated
+    ReachabilitySubscriptionEndedVariant:
+      description: Validate subscription-ended using its mapped payload.
+      allOf:
+        - $ref: "#/components/schemas/ReachabilityEventSubscriptionEnded"
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              description: Exact CloudEvent type.
+              type: string
+              enum:
+                - org.camaraproject.device-reachability-status-subscriptions.v0.subscription-ended
+    ReachabilityCallbackVariants:
+      description: Concrete notifications selected by their event identifiers.
+      oneOf:
+        - $ref: "#/components/schemas/ReachabilityDataVariant"
+        - $ref: "#/components/schemas/ReachabilitySmsVariant"
+        - $ref: "#/components/schemas/ReachabilityDisconnectedVariant"
+        - $ref: "#/components/schemas/ReachabilitySubscriptionStartedVariant"
+        - $ref: "#/components/schemas/ReachabilitySubscriptionUpdatedVariant"
+        - $ref: "#/components/schemas/ReachabilitySubscriptionEndedVariant"

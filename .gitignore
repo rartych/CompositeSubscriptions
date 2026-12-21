@@ -1,0 +1,9 @@
+.DS_Store
+
+# Local validation and generated files
+node_modules/
+.deps/
+__pycache__/
+*.pyc
+tests/results/
+*.log
